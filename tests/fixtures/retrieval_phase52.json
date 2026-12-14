@@ -1,0 +1,395 @@
+{
+  "kind": "synthetic_labeled_document_passages",
+  "description": "Invented benchmark documents only. Each label judges one paragraph against the central claim and explicit requested scope. SUPPORTS, PARTIALLY_SUPPORTS, and CONTRADICTS are retrieval-relevant. A scope conflict makes a paragraph IRRELEVANT for the query even if the topic matches.",
+  "cases": [
+    {
+      "id": "software-default",
+      "topic": "software",
+      "question": "Does LatticeDB 4.2 enable snapshot isolation by default?",
+      "claim": "LatticeDB 4.2 enables snapshot isolation by default.",
+      "query": "LatticeDB 4.2 transaction defaults snapshot isolation",
+      "document": {
+        "title": "LatticeDB 4.2 reference",
+        "url": "https://example.org/latticedb/4.2/defaults",
+        "source_type": "official_docs",
+        "published_at": null,
+        "in_scope": true,
+        "version_constrained": true
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "SUPPORTS",
+          "text": "LatticeDB 4.2 enables snapshot isolation by default."
+        },
+        {
+          "id": "p2",
+          "judgment": "PARTIALLY_SUPPORTS",
+          "text": "In LatticeDB 4.2, snapshot isolation also applies to transactions opened by the connection manager."
+        },
+        {
+          "id": "p3",
+          "judgment": "IRRELEVANT",
+          "text": "Snapshot isolation API Reference — Table of Contents"
+        },
+        {
+          "id": "p4",
+          "judgment": "IRRELEVANT",
+          "text": "The connection manager reports storage capacity once a day."
+        }
+      ]
+    },
+    {
+      "id": "software-wrong-version",
+      "topic": "software",
+      "question": "Does LatticeDB 4.2 enable snapshot isolation by default?",
+      "claim": "LatticeDB 4.2 enables snapshot isolation by default.",
+      "query": "LatticeDB snapshot isolation default",
+      "document": {
+        "title": "LatticeDB 4.5 reference",
+        "url": "https://example.org/latticedb/4.5/defaults",
+        "source_type": "official_docs",
+        "published_at": null,
+        "in_scope": false,
+        "version_constrained": true
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "IRRELEVANT",
+          "text": "LatticeDB 4.5 enables snapshot isolation by default and the setting applies to every new connection."
+        },
+        {
+          "id": "p2",
+          "judgment": "IRRELEVANT",
+          "text": "The administration console has a new export option."
+        }
+      ]
+    },
+    {
+      "id": "software-technical-definition",
+      "topic": "software",
+      "question": "What does the lock_set API return in version 2.8 of WidgetKit?",
+      "claim": "WidgetKit 2.8 lock_set returns an error when the owner is absent.",
+      "query": "WidgetKit 2.8 lock_set owner error return",
+      "document": {
+        "title": "WidgetKit 2.8 threading reference",
+        "url": "https://example.org/widgetkit/2.8/threading",
+        "source_type": "official_docs",
+        "published_at": null,
+        "in_scope": true,
+        "version_constrained": true
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "SUPPORTS",
+          "text": "WidgetKit 2.8 lock_set returns an error when the owner is absent."
+        },
+        {
+          "id": "p2",
+          "judgment": "PARTIALLY_SUPPORTS",
+          "text": "In WidgetKit 2.8, the return value of lock_set is zero for a registered owner."
+        },
+        {
+          "id": "p3",
+          "judgment": "IRRELEVANT",
+          "text": "The lock_set threading reference is about owner management and APIs."
+        },
+        {
+          "id": "p4",
+          "judgment": "IRRELEVANT",
+          "text": "WidgetKit 2.8 allows applications to register a callback for rendering events."
+        }
+      ]
+    },
+    {
+      "id": "software-contradiction",
+      "topic": "software",
+      "question": "Does WidgetKit 2.8 enable execution tracing by default?",
+      "claim": "WidgetKit 2.8 enables execution tracing by default.",
+      "query": "WidgetKit 2.8 execution tracing default",
+      "document": {
+        "title": "WidgetKit 2.8 runtime guide",
+        "url": "https://example.org/widgetkit/2.8/runtime",
+        "source_type": "official_docs",
+        "published_at": null,
+        "in_scope": true,
+        "version_constrained": true
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "CONTRADICTS",
+          "text": "WidgetKit 2.8 does not enable execution tracing by default."
+        },
+        {
+          "id": "p2",
+          "judgment": "PARTIALLY_SUPPORTS",
+          "text": "The execution tracing option in WidgetKit 2.8 requires an explicit runtime setting."
+        },
+        {
+          "id": "p3",
+          "judgment": "IRRELEVANT",
+          "text": "System settings help: execution tracing default operations."
+        }
+      ]
+    },
+    {
+      "id": "science-positive",
+      "topic": "science",
+      "question": "Did frost treatment reduce seed germination in the controlled barley experiment?",
+      "claim": "Frost treatment reduced barley seed germination in the controlled experiment.",
+      "query": "controlled barley frost treatment seed germination",
+      "document": {
+        "title": "Controlled barley germination experiment",
+        "url": "https://example.org/science/barley",
+        "source_type": "scientific",
+        "published_at": null,
+        "in_scope": true,
+        "version_constrained": false
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "SUPPORTS",
+          "text": "Frost treatment reduced barley seed germination in the controlled experiment."
+        },
+        {
+          "id": "p2",
+          "judgment": "PARTIALLY_SUPPORTS",
+          "text": "Untreated barley seeds supported 88 percent germination, compared with 65 percent for frost-treated barley seeds."
+        },
+        {
+          "id": "p3",
+          "judgment": "IRRELEVANT",
+          "text": "The temperature logger measured room humidity every hour during storage."
+        },
+        {
+          "id": "p4",
+          "judgment": "IRRELEVANT",
+          "text": "This page lists frost treatment, barley seeds, seed germination and controlled experiments."
+        }
+      ]
+    },
+    {
+      "id": "science-opposite",
+      "topic": "science",
+      "question": "Did the algae trial increase dissolved oxygen?",
+      "claim": "The algae trial increased dissolved oxygen.",
+      "query": "algae trial measured dissolved oxygen",
+      "document": {
+        "title": "Algae trial measurement report",
+        "url": "https://example.org/science/algae",
+        "source_type": "scientific",
+        "published_at": null,
+        "in_scope": true,
+        "version_constrained": false
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "CONTRADICTS",
+          "text": "The algae trial decreased dissolved oxygen."
+        },
+        {
+          "id": "p2",
+          "judgment": "PARTIALLY_SUPPORTS",
+          "text": "The algae trial measured dissolved oxygen before and after the treatment in each tank."
+        },
+        {
+          "id": "p3",
+          "judgment": "IRRELEVANT",
+          "text": "The team measured water conductivity using a calibrated probe."
+        }
+      ]
+    },
+    {
+      "id": "geo-swedish",
+      "topic": "geography",
+      "question": "How many rural library branches closed in Sweden in 2022?",
+      "claim": "Sweden recorded 15 rural library branch closures in 2022.",
+      "query": "Sweden 2022 rural library branch closures report",
+      "document": {
+        "title": "Sweden Rural Library Report 2022",
+        "url": "https://example.org/sweden/library-report-2022",
+        "source_type": "government",
+        "published_at": "2022-10-12",
+        "in_scope": true,
+        "version_constrained": false
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "SUPPORTS",
+          "text": "Sweden recorded 15 rural library branch closures in 2022."
+        },
+        {
+          "id": "p2",
+          "judgment": "PARTIALLY_SUPPORTS",
+          "text": "Sweden reported that six of the rural library branch closures in 2022 were in the north."
+        },
+        {
+          "id": "p3",
+          "judgment": "IRRELEVANT",
+          "text": "Sweden reported a rise in museum attendance in 2022."
+        },
+        {
+          "id": "p4",
+          "judgment": "IRRELEVANT",
+          "text": "Library report menu and annual map in Sweden in 2022."
+        }
+      ]
+    },
+    {
+      "id": "geo-wrong",
+      "topic": "geography",
+      "question": "How many rural library branches closed in Sweden in 2022?",
+      "claim": "Sweden recorded 15 rural library branch closures in 2022.",
+      "query": "Sweden 2022 rural library branch closures report",
+      "document": {
+        "title": "France Rural Library Report 2022",
+        "url": "https://example.org/france/library-report-2022",
+        "source_type": "government",
+        "published_at": "2022-10-12",
+        "in_scope": false,
+        "version_constrained": false
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "IRRELEVANT",
+          "text": "France recorded 15 rural library branch closures in 2022."
+        },
+        {
+          "id": "p2",
+          "judgment": "IRRELEVANT",
+          "text": "France reported that six library branches closed in the south in 2022."
+        }
+      ]
+    },
+    {
+      "id": "history-date",
+      "topic": "historical",
+      "question": "Which event closed the ferry terminal on 2022-10-12?",
+      "claim": "A port strike closed the ferry terminal on 2022-10-12.",
+      "query": "port strike ferry terminal closure 2022-10-12",
+      "document": {
+        "title": "Port operations daily log",
+        "url": "https://example.org/ports/daily-log",
+        "source_type": "primary",
+        "published_at": "2022-10-12",
+        "in_scope": true,
+        "version_constrained": false
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "SUPPORTS",
+          "text": "A port strike closed the ferry terminal on 2022-10-12."
+        },
+        {
+          "id": "p2",
+          "judgment": "PARTIALLY_SUPPORTS",
+          "text": "The port reported that the ferry terminal reopened on 2022-10-12 after strike negotiations."
+        },
+        {
+          "id": "p3",
+          "judgment": "IRRELEVANT",
+          "text": "The vehicle terminal allowed normal deliveries overnight."
+        }
+      ]
+    },
+    {
+      "id": "history-wrong-year",
+      "topic": "historical",
+      "question": "How many ferry terminals closed between 2020 and 2022?",
+      "claim": "Three ferry terminals closed between 2020 and 2022.",
+      "query": "ferry terminals closed between 2020 and 2022",
+      "document": {
+        "title": "Terminal closure records 2017",
+        "url": "https://example.org/ports/2017",
+        "source_type": "primary",
+        "published_at": "2017-01-03",
+        "in_scope": false,
+        "version_constrained": false
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "IRRELEVANT",
+          "text": "Three ferry terminals closed in 2017."
+        },
+        {
+          "id": "p2",
+          "judgment": "IRRELEVANT",
+          "text": "Cargo operations continued during 2017."
+        }
+      ]
+    },
+    {
+      "id": "standards",
+      "topic": "standards",
+      "question": "Does RFC 9999 require encrypted error reports?",
+      "claim": "RFC 9999 requires encrypted error reports.",
+      "query": "RFC 9999 encrypted error reports requirements",
+      "document": {
+        "title": "RFC 9999 Laboratory Reporting Standard",
+        "url": "https://example.org/standards/rfc-9999",
+        "source_type": "official_docs",
+        "published_at": null,
+        "in_scope": true,
+        "version_constrained": false
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "SUPPORTS",
+          "text": "RFC 9999 requires encrypted error reports."
+        },
+        {
+          "id": "p2",
+          "judgment": "PARTIALLY_SUPPORTS",
+          "text": "RFC 9999 requires encryption to be applied before transmitting an error report."
+        },
+        {
+          "id": "p3",
+          "judgment": "IRRELEVANT",
+          "text": "This document covers RFC 9999 encrypted error reports and requirements."
+        },
+        {
+          "id": "p4",
+          "judgment": "IRRELEVANT",
+          "text": "Archived error samples retain their normal filename suffix."
+        }
+      ]
+    },
+    {
+      "id": "science-unrelated",
+      "topic": "science",
+      "question": "Did alpine lichens increase soil nitrogen in the planting trial?",
+      "claim": "Alpine lichens increased soil nitrogen in the planting trial.",
+      "query": "alpine lichens planting soil nitrogen",
+      "document": {
+        "title": "Lichen photography field notes",
+        "url": "https://example.org/science/photography",
+        "source_type": "secondary",
+        "published_at": null,
+        "in_scope": true,
+        "version_constrained": false
+      },
+      "passages": [
+        {
+          "id": "p1",
+          "judgment": "IRRELEVANT",
+          "text": "This document covers alpine lichens, soil nitrogen and planting trials."
+        },
+        {
+          "id": "p2",
+          "judgment": "IRRELEVANT",
+          "text": "The camera requires a charged battery before documenting lichen shapes."
+        }
+      ]
+    }
+  ]
+}

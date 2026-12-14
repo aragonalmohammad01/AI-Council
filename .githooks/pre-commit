@@ -1,0 +1,8 @@
+#!/bin/sh
+for interpreter in .venv/Scripts/python.exe .venv/bin/python python3 python; do
+    if command -v "$interpreter" >/dev/null 2>&1; then
+        exec "$interpreter" scripts/check_secrets.py
+    fi
+done
+echo "Python is required for the staged secret check." >&2
+exit 1
