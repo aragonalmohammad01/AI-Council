@@ -96,10 +96,10 @@ def build_working_context(
 
 def build_synthesis_context(
     question: str, memory: DebateMemory, byte_limit: int, stop_reason: StopReason,
-    *, evidence: dict | None = None,
+    *, evidence: dict | None = None, evaluation: dict | None = None,
 ) -> WorkingContext:
     """Select a separately budgeted brief and disclose protected detail it cannot fit."""
-    return _build(question, memory, byte_limit, stop_reason, evidence)
+    return _build(question, memory, byte_limit, stop_reason, evidence, evaluation)
 
 
 def _parts(memory: DebateMemory) -> tuple[_Part, ...]:
@@ -206,13 +206,15 @@ def _retrieve(
 
 def _build(
     question: str, memory: DebateMemory, byte_limit: int, stop_reason: StopReason | None,
-    evidence: dict | None = None,
+    evidence: dict | None = None, evaluation: dict | None = None,
 ) -> WorkingContext:
     parts = _parts(memory)
     records = {turn.record.id: turn.record for turn in memory.turns}
     base = {"original_question": question, "history_compacted": True, "turns": []}
     if evidence is not None:
         base["research"] = evidence
+    if evaluation is not None:
+        base["evaluation"] = evaluation
     if stop_reason is not None:
         base.update({
             "stop_reason": stop_reason.value, "omitted_protected": 0,

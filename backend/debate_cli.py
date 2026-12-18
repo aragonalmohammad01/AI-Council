@@ -54,8 +54,6 @@ def _settings(args: argparse.Namespace) -> tuple[str, DebateSettings]:
     custom_values = (args.rounds, args.output_tokens, args.budget_usd)
     has_custom_values = any(value is not None for value in custom_values)
     profile = args.profile or ("custom" if has_custom_values else "standard")
-    if profile != "custom" and has_custom_values:
-        raise ValueError("Anpassad budget, tokengräns och antal rundor kräver Custom.")
     settings = DEBATE_PROFILES.get(profile, DebateSettings())
     updates = {
         key: value for key, value in {
@@ -64,7 +62,7 @@ def _settings(args: argparse.Namespace) -> tuple[str, DebateSettings]:
             "synthesis_context_bytes": args.synthesis_context_bytes,
         }.items() if value is not None
     }
-    if profile == "custom":
+    if profile == "custom" or has_custom_values:
         rounds, output, budget = custom_values
         if args.profile == "custom":
             rounds = rounds if rounds is not None else int(input("Maximalt antal rundor (1–20) » "))
@@ -134,6 +132,7 @@ def _print_budget(agent: Agent, round_id: int, state: BudgetSnapshot) -> None:
 
 def _print_result(result: DebateResult, key: str | tuple[str, ...]) -> None:
     session = result.session
+    print(safe_text(result.consensus_delivery_note, key))
     print(f"\nAvslutsorsak · {result.stop_reason.value}")
     print(
         f"{len(result.rounds)} rundor · {session.call_count} genereringsanrop · "

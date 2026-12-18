@@ -41,6 +41,9 @@ from .debate_models import (
     Synthesis,
 )
 from .debate_synthesis import LocalSummary, fallback_summary, reserve_synthesis
+from .argument_evaluation import ArgumentAssessment
+from .consensus import ConsensusResult, build_consensus, evaluate_memory
+from .model_statistics import ModelStat, ModelStatistics
 from .debate_validation import parse_synthesis, parse_turn
 from .debate_working import RetrievalDecision, WorkingContext, build_working_context
 from .openrouter import OpenRouterApprovalError, OpenRouterClient, OpenRouterError
@@ -91,6 +94,11 @@ class DebateResult:
     research: ResearchResult | None = None
     source_reference_errors: tuple[str, ...] = ()
     citation_audit: CitationAudit | None = None
+    argument_assessments: tuple[ArgumentAssessment, ...] = ()
+    consensus: ConsensusResult | None = None
+    model_statistics: tuple[tuple[str, ModelStat], ...] = ()
+    consensus_transmitted: bool = False
+    consensus_delivery_note: str = "No synthesis request dispatched."
 
     @property
     def total_spent_usd(self) -> Decimal:
@@ -150,6 +158,16 @@ class DebateCouncil:
             raise OpenRouterApprovalError("Debatten kräver godkännande av möjliga API-kostnader.")
         if not question.strip():
             raise ValueError("Frågan får inte vara tom.")
+        print(
+            f"Effective session: rounds={self.settings.rounds}; "
+            f"debate_calls={min(self.settings.rounds * 3, MAX_DISCUSSION_CALLS)}; synthesis_calls=1; "
+            f"output_tokens={self.settings.output_tokens}; total_tokens={self.settings.total_tokens}; "
+            f"budget_usd={self.settings.budget_usd}; "
+            f"search_calls={self.research_limits.max_searches if self.research_provider else 0}; "
+            f"research_budget_usd={min(self.research_limits.usd, self.settings.budget_usd) if self.research_provider else 0}; "
+            f"synthesis_context_bytes={self.settings.synthesis_context_bytes}; "
+            "synthesis funds reserved from catalog prices before generation.", flush=True,
+        )
         start = perf_counter()
         deadline = start + self.settings.seconds
         session_id = uuid4()
@@ -171,6 +189,11 @@ class DebateCouncil:
             if self.research_provider is not None and self.document_reader is not None else None
         source_errors: tuple[str, ...] = ()
         citation_audit = None
+        argument_assessments: tuple[ArgumentAssessment, ...] = ()
+        consensus: ConsensusResult | None = None
+        model_statistics = ModelStatistics()
+        consensus_transmitted = False
+        consensus_delivery_note = "No synthesis request dispatched."
 
         def research_committed() -> Decimal:
             return research.result().committed_usd if research else Decimal(0)
@@ -321,6 +344,20 @@ class DebateCouncil:
             previous_registry = memory.arguments
             for turn in snapshot:
                 memory.remember(turn)
+                record = turn.record
+                model_statistics.record(
+                    record.agent_id,
+                    usable=turn.payload is not None and record.status is MessageStatus.COMPLETE,
+                    schema_error=bool(turn.validation_errors),
+                    timeout=record.status is MessageStatus.TIMEOUT,
+                    truncated=(record.finish_reason or "").casefold() in {"length", "max_tokens", "max_output_tokens"},
+                    evidence_contributions=len(turn.payload.evidence_reviews) if turn.payload else 0,
+                    corrected_arguments=sum(1 for update in (turn.payload.argument_updates if turn.payload else ())
+                                            if update.status.value == "REVISED"),
+                    tokens=record.usage.total_tokens or 0,
+                    cost=record.usage.cost_usd or Decimal(0),
+                    latency=record.elapsed_seconds or 0.0,
+                )
                 if research is not None:
                     research.record_reviews(turn, evidence.visible if evidence else {})
             history.extend(turn.record for turn in snapshot)
@@ -372,18 +409,49 @@ class DebateCouncil:
         elif not memory.latest or synthesis_reserve is None:
             synthesis_issue = synthesis_issue or "Ingen validerad diskussion fanns att sammanfatta."
         else:
+            argument_assessments = evaluate_memory(memory, research.reviews if research else ())
+            consensus = build_consensus(
+                argument_assessments,
+                unresolved=tuple(dict.fromkeys(
+                    argument.description for argument in memory.arguments
+                    if argument.kind in ("unresolved", "evidence_needs")
+                )),
+            )
+            evaluation_brief = {
+                "common_conclusions": consensus.common_conclusions,
+                "conflicts": consensus.conflicts,
+                "minority_or_unsupported": tuple(item[:240] for item in consensus.minority_or_unsupported[:6]),
+                "unresolved": tuple(item[:240] for item in consensus.unresolved[:6]),
+                "strong_arguments": [a.argument_id for a in argument_assessments if a.source_support > 0],
+                "evidence_assessments": [
+                    {"argument_id": a.argument_id, "support": a.source_support,
+                     "basis": "model evidence review; not independently verified"}
+                    for a in argument_assessments if a.source_support > 0 or a.contradictions
+                ],
+                "limitations": "Lists and text may be shortened; support is not proof of truth.",
+            }
             try:
                 evidence = research.snapshot(synthesis_reserve.context_bytes // 3) if research is not None else None
                 try:
                     context, messages = synthesis_reserve.prepare(
                         question, memory, reason, evidence=evidence.data if evidence else None,
+                        evaluation=evaluation_brief,
                     )
                 except ContextOverflow:
-                    if evidence is None:
-                        raise
-                    research.limit("Forskningsposter fick ingen plats i syntesens reserv.")
-                    evidence = ResearchSnapshot({}, {}, (*evidence.visible, *evidence.omitted))
-                    context, messages = synthesis_reserve.prepare(question, memory, reason)
+                    consensus_delivery_note = "Consensus brief omitted: reserved context insufficient."
+                    # Preserve synthesis availability under a tight reservation;
+                    # the evaluation block is advisory and may be omitted only
+                    # after the protected debate context has been retained.
+                    try:
+                        context, messages = synthesis_reserve.prepare(
+                            question, memory, reason, evidence=evidence.data if evidence else None,
+                        )
+                    except ContextOverflow:
+                        if evidence is None:
+                            raise
+                        research.limit("Forskningsposter fick ingen plats i syntesens reserv.")
+                        evidence = ResearchSnapshot({}, {}, (*evidence.visible, *evidence.omitted))
+                        context, messages = synthesis_reserve.prepare(question, memory, reason)
                 audit_context(0, context, synthesis_reserve.context_bytes, evidence)
                 record = new_record(session_id, self.synthesizer.id, 0, context.references)
                 call = self._plan(self.synthesizer, record, messages, synthesis_entry)
@@ -399,6 +467,10 @@ class DebateCouncil:
                         ),
                     )
                     synthesis_record = results[self.synthesizer.id]
+                    consensus_transmitted = ('"evaluation":' in context.content
+                                             and synthesis_record.reserved_usd is not None)
+                    if consensus_transmitted:
+                        consensus_delivery_note = "Consensus brief included in dispatched synthesis request."
                     synthesis, ignored_synthesis, synthesis_errors = parse_synthesis(synthesis_record)
                     if synthesis is None:
                         synthesis_issue = synthesis_record.issue or "Syntesen gav inget giltigt strukturerat svar."
@@ -456,6 +528,8 @@ class DebateCouncil:
             memory.arguments, memory.open_questions, summary if synthesis is None else None,
             synthesis_reserve.context_bytes if synthesis_reserve else 0, ignored_synthesis, synthesis_errors, coverage,
             research.result() if research is not None else None, source_errors, citation_audit,
+            argument_assessments, consensus, tuple(model_statistics.snapshot().items()),
+            consensus_transmitted, consensus_delivery_note,
         )
 
     def _working_capacity(

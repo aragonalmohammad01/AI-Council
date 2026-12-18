@@ -11,6 +11,7 @@ sessions/
 .release-check-public.zip
 *.log
 *.jsonl
+*.tsbuildinfo
 *.pem
 *.key
 *.p12

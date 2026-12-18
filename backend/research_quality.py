@@ -174,18 +174,23 @@ def assess_source(source: "ResearchSource", claim: str, query: str, intent: "Res
     except ValueError:
         path = ""
     metadata = f"{source.title or ''} {path}"
+    candidates = _passages(source.text, claim, query)
+    answers = tuple((score, text) for score, text in candidates if _ASSERTION.search(text) and not _DIRECTIVE.search(text))
     versions = tuple(_VERSION.findall(metadata))
-    if intent.versions and versions and not any(
+    metadata_matches = not intent.versions or not versions or any(
         _matches_version(required, observed, missing_qualifier_ok=True)
         for required in intent.versions for observed in versions
-    ):
+    )
+    section_matches = any(
+        any(_matches_version(required, observed, missing_qualifier_ok=True)
+            for required in intent.versions for observed in _VERSION.findall(text))
+        for _, text in answers
+    )
+    if intent.versions and versions and not metadata_matches and not section_matches:
         return SourceAssessment(
             SourceRelevance.VERSION_MISMATCH,
             ("Källans titel eller adress anger en version utanför frågans omfattning.",),
         )
-
-    candidates = _passages(source.text, claim, query)
-    answers = tuple((score, text) for score, text in candidates if _ASSERTION.search(text) and not _DIRECTIVE.search(text))
     supported = next((
         pair for pair in answers if not _VERSION.search(pair[1]) or not intent.versions or any(
             _matches_version(required, observed, missing_qualifier_ok=True)

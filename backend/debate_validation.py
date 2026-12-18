@@ -170,6 +170,28 @@ def _recover_debate_shapes(data: dict[str, object], arguments: dict[str, str]) -
 
     original_indices = {}
     omission_errors = []
+    for field, limit in _DEBATE_LIST_LIMITS.items():
+        items = data.get(field)
+        if not isinstance(items, list) or len(items) > limit:
+            continue
+        # Object-shaped entries may carry instructions or identity fields; keep
+        # the strict schema failure rather than guessing how to flatten them.
+        if any(isinstance(item, (dict, list, tuple)) for item in items):
+            continue
+        retained = []
+        indices = []
+        for index, item in enumerate(items):
+            try:
+                _TEXT_LIST.validate_python([item], strict=True)
+            except ValidationError:
+                omission_errors.append(f"{field}.{index}: omitted_invalid_item")
+            else:
+                retained.append(item)
+                indices.append(index)
+        if len(retained) != len(items):
+            data[field] = retained
+            original_indices[field] = tuple(indices)
+            notes.append(f"{field}: retained {len(retained)} independently valid items")
     normalized_refs = _recover_argument_refs(data.get("argument_refs"), arguments)
     if normalized_refs is not None:
         data["argument_refs"], ref_indices, errors, ref_notes = normalized_refs

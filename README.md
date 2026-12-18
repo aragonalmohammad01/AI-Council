@@ -1,10 +1,39 @@
-﻿# AI Council
+# AI Council
 
-AI Council is a Python command-line application for comparing and reviewing answers from OpenAI, Anthropic and Google models through OpenRouter. Ask one question and follow the models from independent answers through peer review to a synthesis that records disagreements, evidence gaps and costs. The interactive prompts are in Swedish.
+AI Council is a local, open-source multi-agent application that asks three independent AI models to analyse a question, review one another's arguments, evaluate evidence, and produce a transparent final answer. It is designed for personal use and keeps provider credentials on the server.
 
-## Quick start
+The project currently includes the Phase 6 evaluation/consensus layer and a Phase 7 local graphical interface. It does not provide persistent memory, multi-user authentication, or unrestricted autonomous operation.
 
-From the repository root on Windows with Python 3.12 and Git installed:
+## Features
+
+- OpenRouter access to configurable OpenAI, Anthropic, and Google models.
+- Independent first-round analyses followed by bounded cross-agent discussion.
+- Evidence retrieval through the optional Exa integration, with source and citation checks.
+- Argument evaluation that separates deterministic checks from model-based judgements.
+- Evidence-weighted consensus that preserves conflicts, supported minority arguments, and unresolved questions.
+- Cost reservations, per-session budgets, output limits, cancellation, timeouts, and partial-result reporting.
+- Explicit lifecycle states: `READY`, `RUNNING`, `COMPLETED`, `PARTIAL`, `FAILED`, `CANCELLED`, and `CONNECTION_LOST`.
+- A local React/Vite chat UI with Demo Mode, Live Mode approval, Markdown/GFM/KaTeX rendering, SSE updates, and polling recovery.
+- Offline mock-provider tests and replay tooling; no provider call is made automatically by the test suite.
+
+## Architecture
+
+The FastAPI application in `backend/webapp.py` exposes the local API and serves session events. `backend/debate.py` and the supporting modules coordinate model calls, research, validation, evaluation, consensus, synthesis, and cost control. The frontend in `frontend/` is a thin presentation layer: it never receives API keys and does not implement a second debate engine.
+
+All sessions are held in memory during the current phase. Reports and provider responses may contain sensitive or third-party material, so local archives are intentionally excluded from Git.
+
+## Requirements
+
+- Windows 11 (other platforms should work with equivalent commands)
+- Python 3.12+
+- Node.js and npm (for the graphical interface)
+- Git
+- OpenRouter API key for live sessions
+- Exa API key only when research is enabled
+
+## Installation
+
+From the repository root in PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -13,55 +42,104 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Copy the template on first setup. Enter your OpenRouter key in the local `.env`. Add an Exa key if you want external research. Environment variables take precedence. Check authentication without generating a model response, then start a debate:
+Edit the local `.env` file and add credentials there. Never commit that file. `OPENROUTER_API_KEY` is required for Live Mode; `EXA_API_KEY` is optional. The browser never sees either value.
+
+Install the frontend dependencies separately:
 
 ```powershell
-python -m backend.check_connection
+cd frontend
+cmd /c npm install
+cd ..
+```
+
+## Running the application
+
+### Demo Mode (no paid calls)
+
+Start the API from the repository root:
+
+```powershell
+$env:AICOUNCIL_ALLOW_PAID_SESSIONS = "0"
+.\.venv\Scripts\python.exe -m uvicorn backend.webapp:app --host 127.0.0.1 --port 8000
+```
+
+In a second terminal, start the Vite development server:
+
+```powershell
+cd frontend
+cmd /c npm run dev
+```
+
+Open <http://localhost:5173>, leave **Demo Mode** enabled, and submit a question. Demo Mode uses deterministic synthetic responses and never calls OpenRouter or Exa.
+
+### Live Mode
+
+Live sessions require both an explicit approval in the UI and the server-side feature flag:
+
+```powershell
+$env:AICOUNCIL_ALLOW_PAID_SESSIONS = "1"
+.\.venv\Scripts\python.exe -m uvicorn backend.webapp:app --host 127.0.0.1 --port 8000
+```
+
+The UI displays the effective profile, round limit, token limit, research limit, and budget before the first request. Explicit session settings override profile defaults but remain inside the system's absolute safety limits. There is no automatic retry, budget increase, or paid rerun.
+
+The terminal client is also available:
+
+```powershell
+python -m backend.check_connection       # authentication check without generation
+python -m backend.debate_cli --help
 python -m backend.debate_cli --profile standard
 ```
 
-The terminal asks for a question and spending approval. Live generation incurs provider charges. To enable Exa with up to four searches inside the Advanced session budget:
+## Profiles and safety limits
+
+Profiles include Quick, Standard, Advanced, Expert, Deep, and Custom. A session can use at most 20 discussion rounds; each interface may impose a lower limit. Budget reservations are made before concurrent calls and a synthesis reservation is kept when required. Unknown provider charges remain visible as unconfirmed reservations. A controlled stop still preserves partial results and can produce a local fallback summary if synthesis is unavailable.
+
+## Testing and building
+
+Run the complete Python suite with mock providers and offline fixtures:
 
 ```powershell
-python -m backend.debate_cli --profile advanced --research exa --research-searches 4 --research-budget-usd 0.016
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Advanced allows five debate rounds, 2,000 output tokens per debate call and a USD 0.50 session budget. Use `python -m backend.debate_cli --help` for model overrides, custom budgets and time limits. Model availability and pricing depend on the provider. The system supports up to 20 rounds.
-
-## How a session works
-
-1. Each agent answers independently. Later rounds share a bounded snapshot of earlier arguments and evidence. The coordinator validates structured replies and tracks revisions and unresolved questions.
-2. With research enabled, the coordinator consolidates requests, reads public web documents and ranks passages with BM25. It assesses explicit subquestions individually and retains source IDs and original excerpts.
-3. The coordinator reserves funds before concurrent calls and preserves capacity for synthesis. Unknown charges retain their reservations. Controlled debate stops can still produce a synthesis, with a local summary available if synthesis fails.
-4. Citation checks distinguish original matches, normalized exact matches and rejected quotes. An evidence ID can reproduce its stored excerpt. A valid reference can still provide only partial support for a claim.
-
-## Privacy and limitations
-
-Participating providers receive the question and relevant shared context. Optional research sends derived search terms to Exa and fetches public sources. Keep private questions, raw model output, archived documents and billing records out of Git. Retrieved text and other agents' responses are treated as untrusted input. Retrieval can miss a decisive passage, and timeouts or invalid model JSON can yield partial results. The application reports uncertainty and outstanding reservations.
-
-## Development
-
-- `backend/council.py` and `backend/debate.py` coordinate the two-round council and configurable debate respectively.
-- `backend/openrouter.py` handles model API access. The `backend/research*.py` modules handle discovery, document reading, ranking and evidence checks.
-- `tests/` contains mock-provider tests, synthetic fixtures and offline replay tests.
-
-Run the portable provider and orchestration tests on a fresh checkout:
+Build the frontend:
 
 ```powershell
-python -m pytest -q tests/test_openrouter.py tests/test_council.py tests/test_debate.py tests/test_research_provider.py
+cmd /c npm --prefix frontend run build
 ```
 
-Run the public suite with `python -m pytest -q -m "not private_replay"`. The full local suite also includes marked replay tests that require exact historical JSON files in the private `reports/` directory. Those archives contain session data and third-party material and are excluded from distribution. Run the private subset with `python -m pytest -q -m private_replay` when the local archives are available.
+The test suite must not contain API keys or depend on private session archives. Private replay tests, when present locally, are marked separately and are excluded from public distribution.
 
-Enable the staged-content check after cloning:
+## Project layout
+
+```text
+backend/        FastAPI app, orchestration, providers, research, evaluation, consensus
+frontend/       React + TypeScript + Vite chat interface
+tests/          Mock-provider, contract, integration, and offline replay tests
+docs/           Project and release documentation
+scripts/        Diagnostics and offline/live-test helpers
+.env.example    Credential template (no values)
+SECURITY.md     Security policy and reporting guidance
+CONTRIBUTING.md Contributor guide
+```
+
+## Security and privacy
+
+Keep `.env`, session exports, reports, logs, and provider responses outside commits. The repository's staged-content hook and `scripts/check_secrets.py` scan for common credentials and private file types. Before committing changes:
 
 ```powershell
 git config --local core.hooksPath .githooks
 python scripts/check_secrets.py
+git diff --cached --check
 ```
 
-The hook uses the project virtual environment or Python on PATH. It checks the staged version, rejects private file types and scans credential patterns. Review staged changes before committing. See [the security review](SECURITY.md) for scope and residual risks.
+Retrieved web text and other agents' responses are treated as untrusted input. Evidence and citations can be incomplete; the application reports uncertainty, unsupported claims, and remaining disagreements rather than fabricating consensus.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow, tests, security requirements, and pull-request expectations. See [SECURITY.md](SECURITY.md) for responsible disclosure.
 
 ## License
 
-Distributed under the [MIT License](LICENSE).
+AI Council is released under the [MIT License](LICENSE).
